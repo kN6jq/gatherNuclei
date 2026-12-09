@@ -19,6 +19,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -74,7 +76,10 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getButton() == 3) {
-                    JPopupMenu popupMenu = createPopupMenu(table);
+                    // 记录右键点中的单元格，供过滤/排除菜单项取值
+                    int cellRow = table.rowAtPoint(e.getPoint());
+                    int cellCol = table.columnAtPoint(e.getPoint());
+                    JPopupMenu popupMenu = createPopupMenu(table, cellRow, cellCol);
                     popupMenu.show(table, e.getX(), e.getY());
                 }
             }
@@ -84,10 +89,84 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
     }
 
     /**
-     * 构建表格右键菜单：复制选中行/IP/URL，并将选中 IP 发送到 Shodan 端口扫描面板。
+     * 信息系统(site)结果列名 -> 0zone 查询字段。Protocol 列官方语法表无对应字段，不映射。
      */
-    private JPopupMenu createPopupMenu(JTable table) {
+    private static final Map<String, String> SITE_COLUMN_FIELD_MAP = new LinkedHashMap<>();
+    static {
+        SITE_COLUMN_FIELD_MAP.put("IP", "ip");
+        SITE_COLUMN_FIELD_MAP.put("Port", "port");
+        SITE_COLUMN_FIELD_MAP.put("URL", "url");
+        SITE_COLUMN_FIELD_MAP.put("Title", "title");
+        SITE_COLUMN_FIELD_MAP.put("Component", "component");
+        SITE_COLUMN_FIELD_MAP.put("Service", "service");
+        SITE_COLUMN_FIELD_MAP.put("City", "city");
+        SITE_COLUMN_FIELD_MAP.put("Operator", "operator");
+        SITE_COLUMN_FIELD_MAP.put("Status", "status_code");
+        SITE_COLUMN_FIELD_MAP.put("Company", "company");
+        SITE_COLUMN_FIELD_MAP.put("Tags", "tags");
+    }
+
+    /**
+     * 移动端应用(apk)结果列名 -> 0zone 查询字段。ID 列取自 wechat_id/app_id，无对应查询字段。
+     */
+    private static final Map<String, String> APK_COLUMN_FIELD_MAP = new LinkedHashMap<>();
+    static {
+        APK_COLUMN_FIELD_MAP.put("Title", "name");
+        APK_COLUMN_FIELD_MAP.put("Type", "type");
+        APK_COLUMN_FIELD_MAP.put("Company/Group", "company");
+        APK_COLUMN_FIELD_MAP.put("Introduction", "description");
+    }
+
+    /**
+     * 把右键点中的单元格构造成 0zone 条件；无映射列或空值返回 null。
+     * 按搜索类型下拉框区分 site/apk 两套映射。0zone 语法：过滤 title=="x"（包含）/ ip="x"（完全相等），
+     * 排除 title==!"x" / ip=!"x"，与 FOFA 的 != 写法不同。
+     */
+    private String buildCellCondition(String columnName, Object cellValue, boolean exclude) {
+        if (cellValue == null || columnName == null) {
+            return null;
+        }
+        // apk 列集合与 site 不同（Title/Type/ID 等），按当前搜索类型取映射
+        Map<String, String> fieldMap = "移动端应用".equals(searchTypeComboBox.getSelectedItem())
+                ? APK_COLUMN_FIELD_MAP : SITE_COLUMN_FIELD_MAP;
+        String field = fieldMap.get(columnName);
+        String value = cellValue.toString().trim().replace("\"", "");
+        if (field == null || value.isEmpty()) {
+            return null;
+        }
+        // ip/port/status_code/type 官方示例用完全相等（=/=!），文本字段用包含（==/==!）
+        boolean exactField = field.equals("ip") || field.equals("port")
+                || field.equals("status_code") || field.equals("type");
+        String eq = exactField ? "=" : "==";
+        String notEq = exactField ? "=!" : "==!";
+        return field + (exclude ? notEq : eq) + "\"" + value + "\"";
+    }
+
+    /**
+     * 构建表格右键菜单：过滤/排除单元格值、复制选中行/IP/URL，并将选中 IP 发送到 Shodan 端口扫描面板。
+     */
+    private JPopupMenu createPopupMenu(JTable table, int cellRow, int cellCol) {
         JPopupMenu popupMenu = new JPopupMenu();
+
+        // 单元格过滤/排除：把右键点中的列映射为 0zone 查询字段后追加到搜索框
+        if (cellRow >= 0 && cellRow < table.getRowCount() && cellCol >= 0 && cellCol < table.getColumnCount()) {
+            String cellColumn = table.getColumnName(cellCol);
+            Object cellValue = table.getValueAt(cellRow, cellCol);
+            String filterCondition = buildCellCondition(cellColumn, cellValue, false);
+            String excludeCondition = buildCellCondition(cellColumn, cellValue, true);
+            if (filterCondition != null) {
+                JMenuItem filterItem = new JMenuItem("过滤该值");
+                filterItem.setToolTipText(filterCondition);
+                filterItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, filterCondition));
+                popupMenu.add(filterItem);
+
+                JMenuItem excludeItem = new JMenuItem("排除该值");
+                excludeItem.setToolTipText(excludeCondition);
+                excludeItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, excludeCondition));
+                popupMenu.add(excludeItem);
+                popupMenu.addSeparator();
+            }
+        }
 
         JMenuItem copyRowItem = new JMenuItem("复制当前选中行数据");
         copyRowItem.addActionListener(e -> {
@@ -222,9 +301,18 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
             JOptionPane.showMessageDialog(this, "请输入搜索内容");
             return;
         }
+        searchWithQuery(searchData, p, false);
+    }
 
+    /**
+     * 用指定查询语句发起 Zone0 查询并新建结果标签页：raw=false 时按搜索类型套用平台组合模板语法
+     * （搜索框常规搜索），raw=true 表示语句已是完整语法（单元格「搜索该值」发起），原样使用且不改搜索框。
+     *
+     * @param p 页码，从 1 开始
+     */
+    private void searchWithQuery(String searchData, int p, boolean raw) {
         String type = searchTypeComboBox.getSelectedItem().toString();
-        String input = inputField.getText();
+        String input = searchData;
         String searchType;
         if ("信息系统".equals(type)) {
             searchType = "site";
@@ -294,7 +382,8 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
             try {
                 JSONObject responseJson;
                 if (searchType.equals("site")) {
-                    String sitedata = String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input);
+                    // raw 模式下语句已是完整语法，直接使用，不再套模板
+                    String sitedata = raw ? input : String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input);
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(sitedata, searchType, p, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);
@@ -303,7 +392,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                         resetTableRowsSite(jsonArray, tableModel, pagingPanel, p, totalPage, sizePage, pageState);
                     });
                 } else { // apk
-                    String apkdata = String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
+                    String apkdata = raw ? input : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(apkdata, searchType, p, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);

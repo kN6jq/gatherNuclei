@@ -144,7 +144,10 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getButton() == 3) {
-                    JPopupMenu popupMenu = createPopupMenu(table);
+                    // 记录右键点中的单元格，供过滤/排除菜单项取值
+                    int cellRow = table.rowAtPoint(e.getPoint());
+                    int cellCol = table.columnAtPoint(e.getPoint());
+                    JPopupMenu popupMenu = createPopupMenu(table, cellRow, cellCol);
                     popupMenu.show(table, e.getX(), e.getY());
                 }
             }
@@ -154,11 +157,78 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
     }
 
     /**
-     * 构建结果表格右键菜单：复制行/IP/URL、打开 URL、telnet 测试、发送到 Shodan。
+     * 表格列名 -> Hunter 查询字段。Hunter 的列名（IP/Title/ICP 等）与查询字段（ip/web.title/icp.number 等）
+     * 差异较大，统一在此映射；URL 列无对应查询字段，不映射。
      */
-    private JPopupMenu createPopupMenu(JTable table) {
+    private static final Map<String, String> COLUMN_FIELD_MAP = new LinkedHashMap<>();
+    static {
+        COLUMN_FIELD_MAP.put("IP", "ip");
+        COLUMN_FIELD_MAP.put("ip", "ip");
+        COLUMN_FIELD_MAP.put("Port", "ip.port");
+        COLUMN_FIELD_MAP.put("port", "ip.port");
+        COLUMN_FIELD_MAP.put("Title", "web.title");
+        COLUMN_FIELD_MAP.put("web_title", "web.title");
+        COLUMN_FIELD_MAP.put("Domain", "domain");
+        COLUMN_FIELD_MAP.put("domain", "domain");
+        COLUMN_FIELD_MAP.put("ICP", "icp.number");
+        COLUMN_FIELD_MAP.put("number", "icp.number");
+        COLUMN_FIELD_MAP.put("Company", "icp.name");
+        COLUMN_FIELD_MAP.put("company", "icp.name");
+        COLUMN_FIELD_MAP.put("City", "ip.city");
+        COLUMN_FIELD_MAP.put("city", "ip.city");
+        COLUMN_FIELD_MAP.put("Province", "ip.province");
+        COLUMN_FIELD_MAP.put("province", "ip.province");
+        COLUMN_FIELD_MAP.put("Country", "ip.country");
+        COLUMN_FIELD_MAP.put("country", "ip.country");
+        COLUMN_FIELD_MAP.put("ISP", "ip.isp");
+        COLUMN_FIELD_MAP.put("isp", "ip.isp");
+        COLUMN_FIELD_MAP.put("Status", "header.status_code");
+        COLUMN_FIELD_MAP.put("status_code", "header.status_code");
+        COLUMN_FIELD_MAP.put("Protocol", "protocol");
+        COLUMN_FIELD_MAP.put("protocol", "protocol");
+    }
+
+    /**
+     * 把右键点中的单元格构造成 Hunter 条件；无映射列或空值返回 null。
+     * 过滤形如 ip="1.2.3.4"，排除形如 ip!="1.2.3.4"（官方示例 domain!="app" 确认支持）。
+     */
+    private String buildCellCondition(String columnName, Object cellValue, boolean exclude) {
+        if (cellValue == null || columnName == null) {
+            return null;
+        }
+        String field = COLUMN_FIELD_MAP.get(columnName);
+        String value = cellValue.toString().trim().replace("\"", "");
+        if (field == null || value.isEmpty()) {
+            return null;
+        }
+        return field + (exclude ? "!=" : "=") + "\"" + value + "\"";
+    }
+
+    /**
+     * 构建结果表格右键菜单：过滤/排除单元格值、复制行/IP/URL、打开 URL、telnet 测试、发送到 Shodan。
+     */
+    private JPopupMenu createPopupMenu(JTable table, int cellRow, int cellCol) {
         JPopupMenu popupMenu = new JPopupMenu();
 
+        // 单元格过滤/排除：把右键点中的列映射为 Hunter 查询字段后追加到搜索框
+        if (cellRow >= 0 && cellRow < table.getRowCount() && cellCol >= 0 && cellCol < table.getColumnCount()) {
+            String cellColumn = table.getColumnName(cellCol);
+            Object cellValue = table.getValueAt(cellRow, cellCol);
+            String filterCondition = buildCellCondition(cellColumn, cellValue, false);
+            String excludeCondition = buildCellCondition(cellColumn, cellValue, true);
+            if (filterCondition != null) {
+                JMenuItem filterItem = new JMenuItem("过滤该值");
+                filterItem.setToolTipText(filterCondition);
+                filterItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, filterCondition));
+                popupMenu.add(filterItem);
+
+                JMenuItem excludeItem = new JMenuItem("排除该值");
+                excludeItem.setToolTipText(excludeCondition);
+                excludeItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, excludeCondition));
+                popupMenu.add(excludeItem);
+                popupMenu.addSeparator();
+            }
+        }
 
         JMenuItem copyRowItem = new JMenuItem("复制当前选中行数据");
         copyRowItem.addActionListener(e -> {
@@ -395,7 +465,16 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
             JOptionPane.showMessageDialog(this, "请输入搜索内容");
             return;
         }
+        searchWithQuery(searchData, p, false);
+    }
 
+    /**
+     * 用指定查询语句发起搜索并新建结果标签页：raw=false 时按搜索类型包装（搜索框常规搜索），
+     * raw=true 表示语句已是完整语法（单元格「搜索该值」发起），原样使用且不改动搜索框内容。
+     *
+     * @param p 页码，从 1 开始
+     */
+    private void searchWithQuery(String searchData, int p, boolean raw) {
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
@@ -443,14 +522,19 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
 
         DefaultTableModel tableModel = (DefaultTableModel) newTable.getModel();
 
-        int i = searchTypeComboBox.getSelectedIndex();
-        String data = "";
-        if (i == 0) {
-            data = inputField.getText();
-        } else if (i == 1) {
-            data = "domain.suffix=\"" + inputField.getText() + "\"";
-        } else if (i == 2) {
-            data = "ip=\"" + inputField.getText() + "\"";
+        String data;
+        if (raw) {
+            // 单元格「搜索该值」发起的完整语法，原样使用
+            data = searchData;
+        } else {
+            int i = searchTypeComboBox.getSelectedIndex();
+            if (i == 1) {
+                data = "domain.suffix=\"" + searchData + "\"";
+            } else if (i == 2) {
+                data = "ip=\"" + searchData + "\"";
+            } else {
+                data = searchData;
+            }
         }
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码

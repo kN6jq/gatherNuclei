@@ -141,7 +141,10 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getButton() == 3) {
-                    JPopupMenu popupMenu = createPopupMenu(table);
+                    // 记录右键点中的单元格，供过滤/排除菜单项取值
+                    int cellRow = table.rowAtPoint(e.getPoint());
+                    int cellCol = table.columnAtPoint(e.getPoint());
+                    JPopupMenu popupMenu = createPopupMenu(table, cellRow, cellCol);
                     popupMenu.show(table, e.getX(), e.getY());
                 }
             }
@@ -246,7 +249,16 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
             JOptionPane.showMessageDialog(this, "请输入搜索内容");
             return;
         }
+        searchWithQuery(searchData, p, false);
+    }
 
+    /**
+     * 用指定查询语句发起搜索并新建结果标签页：raw=false 时按搜索类型与时间范围包装（搜索框常规搜索），
+     * raw=true 表示语句已是完整语法（单元格「搜索该值」发起），原样使用且不改动搜索框内容。
+     *
+     * @param p 页码，从 1 开始
+     */
+    private void searchWithQuery(String searchData, int p, boolean raw) {
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
@@ -311,8 +323,8 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         }
         stringBuilder.deleteCharAt(stringBuilder.length() - 1);
         fields = stringBuilder.toString();
-        // FOFA 接口要求查询语句以 Base64 编码（qbase64）传入
-        String qbase64 = Base64.encode(buildSearchData(searchData));
+        // FOFA 接口要求查询语句以 Base64 编码（qbase64）传入；raw 模式下语句已是完整语法，直接使用
+        String qbase64 = Base64.encode(raw ? searchData : buildSearchData(searchData));
         new Thread(() -> {
             try {
                 JSONObject responseJson = JSONUtil.parseObj(FofaCore.getData(qbase64, fields, p, 100, false));
@@ -640,11 +652,84 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
     }
 
     /**
-     * 构建结果表格右键菜单：复制行/IP/URL、打开 URL、telnet 测试、发送到 Shodan。
+     * 表格列名 -> FOFA 查询字段。结果列名即 API 返回字段名，与查询字段名不一致的在此映射
+     * （如 country_name 返回字段对应 country 查询字段）。
      */
-    private JPopupMenu createPopupMenu(JTable table) {
+    private static final Map<String, String> COLUMN_FIELD_MAP = new LinkedHashMap<>();
+    static {
+        COLUMN_FIELD_MAP.put("IP", "ip");
+        COLUMN_FIELD_MAP.put("URL", "host");
+        COLUMN_FIELD_MAP.put("Port", "port");
+        COLUMN_FIELD_MAP.put("Title", "title");
+        COLUMN_FIELD_MAP.put("Domain", "domain");
+        COLUMN_FIELD_MAP.put("ICP", "icp");
+        COLUMN_FIELD_MAP.put("City", "city");
+        COLUMN_FIELD_MAP.put("ip", "ip");
+        COLUMN_FIELD_MAP.put("host", "host");
+        COLUMN_FIELD_MAP.put("port", "port");
+        COLUMN_FIELD_MAP.put("title", "title");
+        COLUMN_FIELD_MAP.put("domain", "domain");
+        COLUMN_FIELD_MAP.put("icp", "icp");
+        COLUMN_FIELD_MAP.put("city", "city");
+        COLUMN_FIELD_MAP.put("protocol", "protocol");
+        COLUMN_FIELD_MAP.put("region", "region");
+        COLUMN_FIELD_MAP.put("asn", "asn");
+        COLUMN_FIELD_MAP.put("org", "org");
+        COLUMN_FIELD_MAP.put("os", "os");
+        COLUMN_FIELD_MAP.put("server", "server");
+        COLUMN_FIELD_MAP.put("product", "product");
+        COLUMN_FIELD_MAP.put("country_name", "country");
+    }
+
+    /**
+     * 把右键点中的单元格构造成 FOFA 条件；无映射列或空值返回 null，调用方据此隐藏菜单项。
+     * 过滤形如 ip="1.2.3.4"，排除形如 ip!="1.2.3.4"。
+     */
+    private String buildCellCondition(String columnName, Object cellValue, boolean exclude) {
+        if (cellValue == null || columnName == null) {
+            return null;
+        }
+        // cert.subject.cn 等带层级字段的列名即查询字段，直接使用
+        String field = columnName.contains(".") ? columnName : COLUMN_FIELD_MAP.get(columnName);
+        String value = cellValue.toString().trim().replace("\"", "");
+        if (field == null || value.isEmpty()) {
+            return null;
+        }
+        if (field.equals("host")) {
+            // URL 列的值带协议前缀，host 语法只取主机部分
+            value = value.replaceFirst("(?i)^https?://", "");
+            if (value.isEmpty()) {
+                return null;
+            }
+        }
+        return field + (exclude ? "!=" : "=") + "\"" + value + "\"";
+    }
+
+    /**
+     * 构建结果表格右键菜单：过滤/排除单元格值、复制行/IP/URL、打开 URL、telnet 测试、发送到 Shodan。
+     */
+    private JPopupMenu createPopupMenu(JTable table, int cellRow, int cellCol) {
         JPopupMenu popupMenu = new JPopupMenu();
 
+        // 单元格过滤/排除：把右键点中的列映射为 FOFA 查询字段后追加到搜索框
+        if (cellRow >= 0 && cellRow < table.getRowCount() && cellCol >= 0 && cellCol < table.getColumnCount()) {
+            String cellColumn = table.getColumnName(cellCol);
+            Object cellValue = table.getValueAt(cellRow, cellCol);
+            String filterCondition = buildCellCondition(cellColumn, cellValue, false);
+            String excludeCondition = buildCellCondition(cellColumn, cellValue, true);
+            if (filterCondition != null) {
+                JMenuItem filterItem = new JMenuItem("过滤该值");
+                filterItem.setToolTipText(filterCondition);
+                filterItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, filterCondition));
+                popupMenu.add(filterItem);
+
+                JMenuItem excludeItem = new JMenuItem("排除该值");
+                excludeItem.setToolTipText(excludeCondition);
+                excludeItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, excludeCondition));
+                popupMenu.add(excludeItem);
+                popupMenu.addSeparator();
+            }
+        }
 
         JMenuItem copyRowItem = new JMenuItem("复制当前选中行数据");
         copyRowItem.addActionListener(e -> {

@@ -222,6 +222,18 @@ public class UIUtils {
     }
 
     /**
+     * 把单元格过滤/排除条件追加到搜索框：已有内容时用 && 连接，为空时直接填入，并让输入框获得焦点。
+     */
+    public static void appendQueryCondition(JTextField inputField, String condition) {
+        if (condition == null || condition.isEmpty()) {
+            return;
+        }
+        String current = inputField.getText().trim();
+        inputField.setText(current.isEmpty() ? condition : current + " && " + condition);
+        inputField.requestFocusInWindow();
+    }
+
+    /**
      * 将文本写入系统剪贴板。
      */
     public static void copyToClipboard(String text) {
