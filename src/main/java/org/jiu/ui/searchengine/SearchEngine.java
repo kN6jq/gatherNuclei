@@ -21,4 +21,5 @@ class PageState {
     int[] totalPages = {1};
     String[] lastQuery = {""};
     String[] lastSearchType = {""}; // Zone0特殊：有site和apk两种搜索类型
+    boolean[] rawQuery = {false};   // 查询语句已是完整语法（单元格「搜索该值」发起），翻页时不再包装
 }

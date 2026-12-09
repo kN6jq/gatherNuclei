@@ -269,6 +269,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
 
         final PageState pageState = new PageState();
         pageState.lastQuery[0] = searchData;
+        pageState.rawQuery[0] = raw;
 
         JPanel contentPanel = new JPanel(new BorderLayout());
 
@@ -439,8 +440,8 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         stringBuilder.deleteCharAt(stringBuilder.length() - 1);
         String fields = stringBuilder.toString();
 
-        // FOFA 接口要求查询语句以 Base64 编码（qbase64）传入
-        String qbase64 = Base64.encode(buildSearchData(searchData));
+        // FOFA 接口要求查询语句以 Base64 编码（qbase64）传入；单元格「搜索该值」的完整语法翻页时不再包装
+        String qbase64 = Base64.encode(pageState.rawQuery[0] ? searchData : buildSearchData(searchData));
 
         new Thread(() -> {
             try {
@@ -718,6 +719,11 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
             String filterCondition = buildCellCondition(cellColumn, cellValue, false);
             String excludeCondition = buildCellCondition(cellColumn, cellValue, true);
             if (filterCondition != null) {
+                JMenuItem searchItem = new JMenuItem("搜索该值");
+                searchItem.setToolTipText(filterCondition);
+                searchItem.addActionListener(e -> searchWithQuery(filterCondition, 1, true));
+                popupMenu.add(searchItem);
+
                 JMenuItem filterItem = new JMenuItem("过滤该值");
                 filterItem.setToolTipText(filterCondition);
                 filterItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, filterCondition));

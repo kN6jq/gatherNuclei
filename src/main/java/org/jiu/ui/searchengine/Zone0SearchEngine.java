@@ -155,6 +155,11 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
             String filterCondition = buildCellCondition(cellColumn, cellValue, false);
             String excludeCondition = buildCellCondition(cellColumn, cellValue, true);
             if (filterCondition != null) {
+                JMenuItem searchItem = new JMenuItem("搜索该值");
+                searchItem.setToolTipText(filterCondition);
+                searchItem.addActionListener(e -> searchWithQuery(filterCondition, 1, true));
+                popupMenu.add(searchItem);
+
                 JMenuItem filterItem = new JMenuItem("过滤该值");
                 filterItem.setToolTipText(filterCondition);
                 filterItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, filterCondition));
@@ -341,6 +346,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
         final PageState pageState = new PageState();
         pageState.lastQuery[0] = searchData;
         pageState.lastSearchType[0] = searchType;
+        pageState.rawQuery[0] = raw;
 
         JPanel contentPanel = new JPanel(new BorderLayout());
 
@@ -481,7 +487,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
             try {
                 JSONObject responseJson;
                 if (searchType.equals("site")) {
-                    String sitedata = String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input);
+                    String sitedata = pageState.rawQuery[0] ? input : String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input);
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(sitedata, searchType, page, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);
@@ -493,7 +499,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                         totalPagesRef[0] = totalPage;
                     });
                 } else { // apk
-                    String apkdata = String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
+                    String apkdata = pageState.rawQuery[0] ? input : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(apkdata, searchType, page, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);

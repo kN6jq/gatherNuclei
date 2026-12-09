@@ -217,6 +217,11 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
             String filterCondition = buildCellCondition(cellColumn, cellValue, false);
             String excludeCondition = buildCellCondition(cellColumn, cellValue, true);
             if (filterCondition != null) {
+                JMenuItem searchItem = new JMenuItem("搜索该值");
+                searchItem.setToolTipText(filterCondition);
+                searchItem.addActionListener(e -> searchWithQuery(filterCondition, 1, true));
+                popupMenu.add(searchItem);
+
                 JMenuItem filterItem = new JMenuItem("过滤该值");
                 filterItem.setToolTipText(filterCondition);
                 filterItem.addActionListener(e -> UIUtils.appendQueryCondition(inputField, filterCondition));
@@ -485,6 +490,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
 
         final PageState pageState = new PageState();
         pageState.lastQuery[0] = searchData;
+        pageState.rawQuery[0] = raw;
 
         JPanel contentPanel = new JPanel(new BorderLayout());
 
@@ -640,11 +646,14 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
      */
     private void performPagingSearch(JTable table, String searchData, int page, int totalPages, int[] currentPageRef, int[] totalPagesRef, JPanel pagingPanel, PageState pageState) {
         String data = searchData;
-        int i = searchTypeComboBox.getSelectedIndex();
-        if (i == 1) {
-            data = "domain.suffix=\"" + searchData + "\"";
-        } else if (i == 2) {
-            data = "ip=\"" + searchData + "\"";
+        // 单元格「搜索该值」发起的完整语法，翻页时原样使用，不再按搜索类型包装
+        if (!pageState.rawQuery[0]) {
+            int i = searchTypeComboBox.getSelectedIndex();
+            if (i == 1) {
+                data = "domain.suffix=\"" + searchData + "\"";
+            } else if (i == 2) {
+                data = "ip=\"" + searchData + "\"";
+            }
         }
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码
