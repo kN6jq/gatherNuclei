@@ -194,7 +194,7 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
             }
         });
 
-        addTabPopupMenu(tabWithCloseButton);
+        addTabPopupMenu(tabWithCloseButton, domain);
 
         resultsTabbedPane.setTabComponentAt(resultsTabbedPane.getTabCount() - 1, tabWithCloseButton);
         resultsTabbedPane.setSelectedIndex(resultsTabbedPane.getTabCount() - 1);
@@ -395,10 +395,17 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
     }
 
     /**
-     * 为标签页组件绑定右键菜单（关闭当前/其他/所有）及左键切换选中。
+     * 为标签页组件绑定右键菜单（使用该语法/关闭当前/其他/所有）及左键切换选中。
      */
-    private void addTabPopupMenu(JPanel tabComponent) {
+    private void addTabPopupMenu(JPanel tabComponent, String query) {
         JPopupMenu popupMenu = new JPopupMenu();
+
+        JMenuItem useQueryItem = new JMenuItem("使用该语法");
+        useQueryItem.setToolTipText("将该标签页的查询语法回填到搜索框");
+        useQueryItem.addActionListener(e -> {
+            inputField.setText(query);
+            inputField.requestFocusInWindow();
+        });
 
         JMenuItem closeCurrentItem = new JMenuItem("关闭当前");
         closeCurrentItem.addActionListener(e -> {
@@ -425,6 +432,8 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
             resultsTabbedPane.removeAll();
         });
 
+        popupMenu.add(useQueryItem);
+        popupMenu.addSeparator();
         popupMenu.add(closeCurrentItem);
         popupMenu.add(closeOthersItem);
         popupMenu.addSeparator();

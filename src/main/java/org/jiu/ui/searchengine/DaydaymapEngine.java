@@ -27,7 +27,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -346,7 +348,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             }
         });
 
-        addTabPopupMenu(tabWithCloseButton);
+        addTabPopupMenu(tabWithCloseButton, searchData);
 
         resultsTabbedPane.setTabComponentAt(resultsTabbedPane.getTabCount() - 1, tabWithCloseButton); 
         resultsTabbedPane.setSelectedIndex(resultsTabbedPane.getTabCount() - 1); 
@@ -510,6 +512,12 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
     private void resetTableRowsForPaging(JSONArray jsonArray, DefaultTableModel tableModel, JPanel pagingPanel, int currentPage, int totalPage, int sizePage, PageState pageState, JTable table) {
         tableModel.setRowCount(0);
 
+        // 翻页前记住当前列宽，重建列模型后按列名恢复，避免用户手动调整的列宽丢失
+        Map<String, Integer> columnWidths = new LinkedHashMap<>();
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            columnWidths.put(table.getColumnName(i), table.getColumnModel().getColumn(i).getWidth());
+        }
+
         Object[] selectedValues = comboxstatus.getSelectedValues();
         // 始终展示的基础字段，# 序号列随后单独插入
         Object[] originalArray = new Object[]{"ip", "port", "url", "title"};
@@ -537,6 +545,14 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
         System.arraycopy(result, 0, newArray, 1, result.length);
 
         tableModel.setColumnIdentifiers(newArray);
+
+        // 按列名恢复列宽；字段多选可能变化，恢复不了的就维持默认宽度
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            Integer width = columnWidths.get(table.getColumnName(i));
+            if (width != null) {
+                table.getColumnModel().getColumn(i).setPreferredWidth(width);
+            }
+        }
 
         int num = 1;
         if (jsonArray != null) {
@@ -743,10 +759,17 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
     }
 
     /**
-     * 为标签页组件绑定右键菜单（关闭当前/其他/所有）与左键切换选中。
+     * 为标签页组件绑定右键菜单（使用该语法/关闭当前/其他/所有）与左键切换选中。
      */
-    private void addTabPopupMenu(JPanel tabComponent) {
+    private void addTabPopupMenu(JPanel tabComponent, String query) {
         JPopupMenu popupMenu = new JPopupMenu();
+
+        JMenuItem useQueryItem = new JMenuItem("使用该语法");
+        useQueryItem.setToolTipText("将该标签页的查询语法回填到搜索框");
+        useQueryItem.addActionListener(e -> {
+            inputField.setText(query);
+            inputField.requestFocusInWindow();
+        });
 
         JMenuItem closeCurrentItem = new JMenuItem("关闭当前");
         closeCurrentItem.addActionListener(e -> {
@@ -773,6 +796,8 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             resultsTabbedPane.removeAll();
         });
 
+        popupMenu.add(useQueryItem);
+        popupMenu.addSeparator();
         popupMenu.add(closeCurrentItem);
         popupMenu.add(closeOthersItem);
         popupMenu.addSeparator();
