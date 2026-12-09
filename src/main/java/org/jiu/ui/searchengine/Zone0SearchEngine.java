@@ -8,6 +8,7 @@ import org.jiu.core.ZoneCore;
 import org.jiu.ui.InitUI;
 import org.jiu.ui.SearchPanel;
 import org.jiu.ui.component.Icons;
+import org.jiu.ui.component.PageJumpPanel;
 import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.ExcludeUtils;
 import org.jiu.utils.UIUtils;
@@ -472,6 +473,10 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
         pagingPanel.add(pageTotalLabel);
         pagingPanel.add(sizeLabel);
         pagingPanel.add(nextBtn);
+
+        // 指定页跳转：校验范围后直接翻页查询
+        pagingPanel.add(new PageJumpPanel(() -> pageState.totalPages[0],
+                page -> performPagingSearch(table, pageState.lastQuery[0], page, pageState.totalPages[0], pageState.currentPage, pageState.totalPages, pageState.lastSearchType[0], pagingPanel, pageState)));
 
         predBtn.addActionListener(e -> {
             if (pageState.currentPage[0] > 1) {
