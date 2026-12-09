@@ -4,6 +4,7 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jiu.core.RapidDnsCore;
 import org.jiu.ui.InitUI;
 import org.jiu.ui.component.Icons;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -153,6 +154,7 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
             JOptionPane.showMessageDialog(this, "域名格式不正确");
             return;
         }
+        DatabaseManager.addSearchHistory("rapiddns", domain, domain, null);
 
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);

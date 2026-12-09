@@ -40,3 +40,5 @@ build/
 
 
 gatherConfig.yaml
+gatherNuclei.db
+displayExclude.properties

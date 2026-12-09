@@ -8,6 +8,7 @@ import org.jiu.core.ZoneCore;
 import org.jiu.ui.InitUI;
 import org.jiu.ui.SearchPanel;
 import org.jiu.ui.component.Icons;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -328,6 +329,16 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
         } else {
             searchType = "site";
         }
+        // 记录搜索历史：raw 模式语句已是完整语法，否则按搜索类型套用平台模板
+        String historyQuery;
+        if (raw) {
+            historyQuery = searchData;
+        } else if (searchType.equals("site")) {
+            historyQuery = String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input);
+        } else {
+            historyQuery = String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
+        }
+        DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, p);
 
         if (searchType.equals("domain")) {
             JOptionPane.showMessageDialog(null, "暂不支持域名搜索,没有会员");
@@ -483,6 +494,12 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
      */
     private void performPagingSearch(JTable table, String searchData, int page, int totalPages, int[] currentPageRef, int[] totalPagesRef, String searchType, JPanel pagingPanel, PageState pageState) {
         String input = searchData;
+        // 记录搜索历史：raw 标签页直接用原语句，否则按搜索类型套用平台模板
+        String historyQuery = pageState.rawQuery[0] ? input
+                : (searchType.equals("site")
+                        ? String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input)
+                        : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input));
+        DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, page);
         new Thread(() -> {
             try {
                 JSONObject responseJson;

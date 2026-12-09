@@ -3,6 +3,7 @@ package org.jiu;
 import com.formdev.flatlaf.FlatLightLaf;
 import org.jiu.ui.InitUI;
 import org.jiu.ui.component.Icons;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -28,6 +29,8 @@ public class GatherNuclei extends JFrame {
      * 程序入口，UI 的创建与展示必须在 Swing 事件分发线程（EDT）上执行。
      */
     public static void main(String[] args) {
+        // 启动即建库建表，不等首次使用
+        DatabaseManager.ensureInitialized();
         SwingUtilities.invokeLater(() -> {
             try {
                 setupUI();

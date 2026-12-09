@@ -11,6 +11,7 @@ import org.jiu.ui.SearchPanel;
 import org.jiu.ui.component.Icons;
 import org.jiu.ui.component.MultiComboBox;
 import org.jiu.utils.TelnetUtils;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -457,6 +458,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                 data = searchData;
             }
         }
+        DatabaseManager.addSearchHistory("daydaymap", searchData, data, p);
 
         // DayDayMap 接口要求 keyword 以 Base64 编码传入
         String qbase64 = Base64.encode(data);
@@ -571,6 +573,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                 data = "ip=\"" + searchData + "\"";
             }
         }
+        DatabaseManager.addSearchHistory("daydaymap", searchData, data, page);
 
         // DayDayMap 接口要求 keyword 以 Base64 编码传入
         String qbase64 = Base64.encode(data);

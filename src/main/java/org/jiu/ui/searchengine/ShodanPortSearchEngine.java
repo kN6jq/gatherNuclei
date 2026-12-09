@@ -3,6 +3,7 @@ package org.jiu.ui.searchengine;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jiu.core.ShodanCore;
 import org.jiu.ui.component.Icons;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -127,6 +128,7 @@ public class ShodanPortSearchEngine extends JPanel implements SearchEngine {
 
         input = input.replaceAll("\r\n", "\n");
         String[] lines = input.split("\n");
+        DatabaseManager.addSearchHistory("shodan", input, null, null);
         Set<String> ips = new HashSet<>();
         for (String line : lines) {
             line = line.trim();

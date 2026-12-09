@@ -11,6 +11,7 @@ import org.jiu.ui.SearchPanel;
 import org.jiu.ui.component.Icons;
 import org.jiu.ui.component.MultiComboBox;
 import org.jiu.utils.TelnetUtils;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 import org.jiu.utils.Utils;
 import org.jiu.utils.YamlUtils;
@@ -259,6 +260,8 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
      * @param p 页码，从 1 开始
      */
     private void searchWithQuery(String searchData, int p, boolean raw) {
+        // 记录搜索历史：raw 模式语句已是完整语法，否则按搜索类型与时间范围包装
+        DatabaseManager.addSearchHistory("fofa", searchData, raw ? searchData : buildSearchData(searchData), p);
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
@@ -442,6 +445,8 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
 
         // FOFA 接口要求查询语句以 Base64 编码（qbase64）传入；单元格「搜索该值」的完整语法翻页时不再包装
         String qbase64 = Base64.encode(pageState.rawQuery[0] ? searchData : buildSearchData(searchData));
+        DatabaseManager.addSearchHistory("fofa", searchData,
+                pageState.rawQuery[0] ? searchData : buildSearchData(searchData), page);
 
         new Thread(() -> {
             try {

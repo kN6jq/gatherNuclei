@@ -7,6 +7,7 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jiu.core.OtxCore;
 import org.jiu.ui.InitUI;
 import org.jiu.ui.component.Icons;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -179,6 +180,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
             JOptionPane.showMessageDialog(this, "请输入搜索内容");
             return;
         }
+        DatabaseManager.addSearchHistory("otx", searchData, searchData, page);
 
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);
@@ -300,6 +302,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
      * @param page 目标页码，从 1 开始
      */
     private void performPagingSearch(JTable table, String searchData, int page, int totalPages, int[] currentPageRef, int[] totalPagesRef, JPanel pagingPanel, PageState pageState) {
+        DatabaseManager.addSearchHistory("otx", searchData, searchData, page);
         new Thread(() -> {
             JSONObject responseJson = JSONUtil.parseObj(OtxCore.getData(searchData, page, 100));
             String full_size = responseJson.getStr("full_size");

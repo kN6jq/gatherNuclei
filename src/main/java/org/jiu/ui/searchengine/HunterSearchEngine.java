@@ -11,6 +11,7 @@ import org.jiu.ui.SearchPanel;
 import org.jiu.ui.component.Icons;
 import org.jiu.ui.component.MultiComboBox;
 import org.jiu.utils.TelnetUtils;
+import org.jiu.utils.DatabaseManager;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -542,6 +543,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                 data = searchData;
             }
         }
+        DatabaseManager.addSearchHistory("hunter", searchData, data, p);
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码
         String qbase64 = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(data.getBytes(StandardCharsets.UTF_8));
@@ -655,6 +657,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                 data = "ip=\"" + searchData + "\"";
             }
         }
+        DatabaseManager.addSearchHistory("hunter", searchData, data, page);
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码
         String qbase64 = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(data.getBytes(StandardCharsets.UTF_8));
