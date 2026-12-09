@@ -2,6 +2,7 @@ package org.jiu.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import org.jiu.ui.component.Icons;
+import org.jiu.ui.dialog.ExcludeConfigDialog;
 import org.jiu.ui.dialog.ProxyConfigDialog;
 import org.jiu.utils.UIUtils;
 
@@ -104,6 +105,14 @@ public class InitUI {
             dialog.setVisible(true);
         });
         settingsMenu.add(proxyItem);
+
+        JMenuItem excludeItem = new JMenuItem("排除配置");
+        excludeItem.setToolTipText("显示层排除：结果行的域名类列包含关键字时该行隐藏");
+        excludeItem.addActionListener(e -> {
+            ExcludeConfigDialog dialog = new ExcludeConfigDialog(frame);
+            dialog.setVisible(true);
+        });
+        settingsMenu.add(excludeItem);
 
         return settingsMenu;
     }

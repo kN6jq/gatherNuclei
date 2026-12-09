@@ -8,6 +8,7 @@ import org.jiu.core.OtxCore;
 import org.jiu.ui.InitUI;
 import org.jiu.ui.component.Icons;
 import org.jiu.utils.DatabaseManager;
+import org.jiu.utils.ExcludeUtils;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -106,6 +107,9 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
                 }
             }
         });
+
+        // 挂显示层排除过滤器，规则在「设置-排除配置」维护
+        ExcludeUtils.installFilter(table);
 
         return table;
     }

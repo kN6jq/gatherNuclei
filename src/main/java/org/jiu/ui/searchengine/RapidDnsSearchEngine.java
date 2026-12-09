@@ -5,6 +5,7 @@ import org.jiu.core.RapidDnsCore;
 import org.jiu.ui.InitUI;
 import org.jiu.ui.component.Icons;
 import org.jiu.utils.DatabaseManager;
+import org.jiu.utils.ExcludeUtils;
 import org.jiu.utils.UIUtils;
 
 import javax.swing.*;
@@ -106,6 +107,9 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
                 }
             }
         });
+
+        // 挂显示层排除过滤器，规则在「设置-排除配置」维护
+        ExcludeUtils.installFilter(table);
 
         return table;
     }
@@ -238,7 +242,9 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
                         tableModel.addRow(rowData);
                     }
 
-                    totalLabel.setText("总计: " + result.total);
+                    // 总计显示排除过滤后的可见行数（视图行数）；RowSorter 视图更新异步，需再派发一次
+                    SwingUtilities.invokeLater(() ->
+                            totalLabel.setText("总计: " + newTable.getRowCount()));
 
                     SwingUtilities.invokeLater(() -> {
                         JScrollPane parentScrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, newTable);
