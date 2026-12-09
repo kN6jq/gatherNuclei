@@ -548,7 +548,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                 data = searchData;
             }
         }
-        DatabaseManager.addSearchHistory("hunter", searchData, data, p);
+        long historyId = DatabaseManager.addSearchHistory("hunter", searchData, data, p);
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码
         String qbase64 = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(data.getBytes(StandardCharsets.UTF_8));
@@ -563,6 +563,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                     int totalPage = (int) Math.ceil((double) sizePage / 100); 
                     SwingUtilities.invokeLater(() -> {
                         resetTableRows(results, tableModel, pagingPanel, currentPage, totalPage, sizePage, pageState);
+                        DatabaseManager.saveSearchResults(historyId, "hunter", tableModel);
                     });
                 } else {
                     SwingUtilities.invokeLater(() -> {
@@ -666,7 +667,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                 data = "ip=\"" + searchData + "\"";
             }
         }
-        DatabaseManager.addSearchHistory("hunter", searchData, data, page);
+        long historyId = DatabaseManager.addSearchHistory("hunter", searchData, data, page);
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码
         String qbase64 = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(data.getBytes(StandardCharsets.UTF_8));
@@ -681,6 +682,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                     SwingUtilities.invokeLater(() -> {
                         DefaultTableModel tableModel = (DefaultTableModel) table.getModel();
                         resetTableRowsForPaging(results, tableModel, pagingPanel, page, totalPages, sizePage, pageState, table);
+                        DatabaseManager.saveSearchResults(historyId, "hunter", tableModel);
                         currentPageRef[0] = page;
                         totalPagesRef[0] = (int) Math.ceil((double) sizePage / 100);
                     });

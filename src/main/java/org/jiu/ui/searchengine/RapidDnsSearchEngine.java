@@ -158,7 +158,7 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
             JOptionPane.showMessageDialog(this, "域名格式不正确");
             return;
         }
-        DatabaseManager.addSearchHistory("rapiddns", domain, domain, null);
+        long historyId = DatabaseManager.addSearchHistory("rapiddns", domain, domain, null);
 
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);
@@ -241,6 +241,8 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
                         };
                         tableModel.addRow(rowData);
                     }
+
+                    DatabaseManager.saveSearchResults(historyId, "rapiddns", tableModel);
 
                     // 总计显示排除过滤后的可见行数（视图行数）；RowSorter 视图更新异步，需再派发一次
                     SwingUtilities.invokeLater(() ->

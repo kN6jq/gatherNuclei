@@ -463,7 +463,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                 data = searchData;
             }
         }
-        DatabaseManager.addSearchHistory("daydaymap", searchData, data, p);
+        long historyId = DatabaseManager.addSearchHistory("daydaymap", searchData, data, p);
 
         // DayDayMap 接口要求 keyword 以 Base64 编码传入
         String qbase64 = Base64.encode(data);
@@ -478,6 +478,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                     int totalPage = (int) Math.ceil((double) sizePage / 100); 
                     SwingUtilities.invokeLater(() -> {
                         resetTableRows(results, tableModel, pagingPanel, currentPage, totalPage, sizePage, pageState);
+                        DatabaseManager.saveSearchResults(historyId, "daydaymap", tableModel);
                     });
                 } else {
                     SwingUtilities.invokeLater(() -> {
@@ -582,7 +583,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                 data = "ip=\"" + searchData + "\"";
             }
         }
-        DatabaseManager.addSearchHistory("daydaymap", searchData, data, page);
+        long historyId = DatabaseManager.addSearchHistory("daydaymap", searchData, data, page);
 
         // DayDayMap 接口要求 keyword 以 Base64 编码传入
         String qbase64 = Base64.encode(data);
@@ -597,6 +598,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                     SwingUtilities.invokeLater(() -> {
                         DefaultTableModel tableModel = (DefaultTableModel) table.getModel();
                         resetTableRowsForPaging(results, tableModel, pagingPanel, page, totalPages, sizePage, pageState, table);
+                        DatabaseManager.saveSearchResults(historyId, "daydaymap", tableModel);
                         currentPageRef[0] = page;
                         totalPagesRef[0] = (int) Math.ceil((double) sizePage / 100);
                     });

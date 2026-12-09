@@ -185,7 +185,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
             JOptionPane.showMessageDialog(this, "请输入搜索内容");
             return;
         }
-        DatabaseManager.addSearchHistory("otx", searchData, searchData, page);
+        long historyId = DatabaseManager.addSearchHistory("otx", searchData, searchData, page);
 
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);
@@ -245,6 +245,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
             int finalSizePage = sizePage;
             SwingUtilities.invokeLater(() -> {
                 resetTableRows(responseJson.getJSONArray("url_list"), tableModel, pagingPanel, page, finalTotalPage, finalSizePage, pageState);
+                DatabaseManager.saveSearchResults(historyId, "otx", tableModel);
             });
         }).start();
     }
@@ -311,7 +312,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
      * @param page 目标页码，从 1 开始
      */
     private void performPagingSearch(JTable table, String searchData, int page, int totalPages, int[] currentPageRef, int[] totalPagesRef, JPanel pagingPanel, PageState pageState) {
-        DatabaseManager.addSearchHistory("otx", searchData, searchData, page);
+        long historyId = DatabaseManager.addSearchHistory("otx", searchData, searchData, page);
         new Thread(() -> {
             JSONObject responseJson = JSONUtil.parseObj(OtxCore.getData(searchData, page, 100));
             String full_size = responseJson.getStr("full_size");
@@ -323,6 +324,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
             SwingUtilities.invokeLater(() -> {
                 DefaultTableModel tableModel = (DefaultTableModel) table.getModel();
                 resetTableRowsForPaging(responseJson.getJSONArray("url_list"), tableModel, pagingPanel, page, finalTotalPage, finalSizePage, pageState, table);
+                DatabaseManager.saveSearchResults(historyId, "otx", tableModel);
                 currentPageRef[0] = page;
                 totalPagesRef[0] = finalTotalPage;
             });

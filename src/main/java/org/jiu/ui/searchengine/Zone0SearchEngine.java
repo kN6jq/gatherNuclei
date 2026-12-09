@@ -343,7 +343,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
         } else {
             historyQuery = String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
         }
-        DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, p);
+        long historyId = DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, p);
 
         if (searchType.equals("domain")) {
             JOptionPane.showMessageDialog(null, "暂不支持域名搜索,没有会员");
@@ -412,6 +412,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                     JSONArray jsonArray = responseJson.getJSONArray("data");
                     SwingUtilities.invokeLater(() -> {
                         resetTableRowsSite(jsonArray, tableModel, pagingPanel, p, totalPage, sizePage, pageState);
+                        DatabaseManager.saveSearchResults(historyId, "zone0", tableModel);
                     });
                 } else { // apk
                     String apkdata = raw ? input : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
@@ -421,6 +422,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                     JSONArray jsonArray = responseJson.getJSONArray("data");
                     SwingUtilities.invokeLater(() -> {
                         resetTableRowsApk(jsonArray, tableModel, pagingPanel, p, totalPage, sizePage, pageState);
+                        DatabaseManager.saveSearchResults(historyId, "zone0", tableModel);
                     });
                 }
             } catch (Exception e) {
@@ -508,7 +510,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                 : (searchType.equals("site")
                         ? String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input)
                         : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input));
-        DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, page);
+        long historyId = DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, page);
         new Thread(() -> {
             try {
                 JSONObject responseJson;
@@ -521,6 +523,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                     SwingUtilities.invokeLater(() -> {
                         DefaultTableModel tableModel = (DefaultTableModel) table.getModel();
                         resetTableRowsSiteForPaging(jsonArray, tableModel, pagingPanel, page, totalPage, sizePage, pageState, table);
+                        DatabaseManager.saveSearchResults(historyId, "zone0", tableModel);
                         currentPageRef[0] = page;
                         totalPagesRef[0] = totalPage;
                     });
@@ -533,6 +536,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                     SwingUtilities.invokeLater(() -> {
                         DefaultTableModel tableModel = (DefaultTableModel) table.getModel();
                         resetTableRowsApkForPaging(jsonArray, tableModel, pagingPanel, page, totalPage, sizePage, pageState, table);
+                        DatabaseManager.saveSearchResults(historyId, "zone0", tableModel);
                         currentPageRef[0] = page;
                         totalPagesRef[0] = totalPage;
                     });
