@@ -152,7 +152,10 @@ public class FofaCore {
         if (hasTimeCondition(query)) {
             return query;
         }
-        // 括号包裹原语句，避免 || 与 && 的优先级问题
-        return "(" + query.trim() + ") && after=\"" + startDate + "\"";
+        // 仅当语句含 || 时括号包裹，避免追加的 && 因优先级改变语义；纯 && 语句直接追加不加括号
+        if (query.contains("||")) {
+            return "(" + query.trim() + ") && after=\"" + startDate + "\"";
+        }
+        return query.trim() + " && after=\"" + startDate + "\"";
     }
 }

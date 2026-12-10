@@ -61,6 +61,10 @@ public class DatabaseManager {
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                         + "rule TEXT NOT NULL UNIQUE,"
                         + "created_at TEXT DEFAULT (datetime('now','localtime')))");
+                stmt.execute("CREATE TABLE IF NOT EXISTS title_exclude_rule ("
+                        + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                        + "rule TEXT NOT NULL UNIQUE,"
+                        + "created_at TEXT DEFAULT (datetime('now','localtime')))");
                 stmt.execute("CREATE TABLE IF NOT EXISTS search_history ("
                         + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                         + "engine TEXT NOT NULL,"
@@ -119,6 +123,60 @@ public class DatabaseManager {
             }
             try (PreparedStatement ps = connection.prepareStatement(
                     "INSERT OR IGNORE INTO exclude_rule(rule) VALUES(?)")) {
+                for (String rule : newRules) {
+                    ps.setString(1, rule);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+            connection.commit();
+        } catch (SQLException e) {
+            try {
+                connection.rollback();
+            } catch (SQLException ignored) {
+            }
+            e.printStackTrace();
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException ignored) {
+            }
+        }
+    }
+
+    /**
+     * 加载 Title 排除规则关键字列表，按 id 升序；失败返回空列表。
+     */
+    public static synchronized List<String> loadTitleExcludeRules() {
+        List<String> result = new ArrayList<>();
+        if (connection == null) {
+            return result;
+        }
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT rule FROM title_exclude_rule ORDER BY id")) {
+            while (rs.next()) {
+                result.add(rs.getString(1));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return result;
+    }
+
+    /**
+     * 整体替换 Title 排除规则：事务内先清空再插入，失败时回滚保持原数据。
+     */
+    public static synchronized void saveTitleExcludeRules(List<String> newRules) {
+        if (connection == null) {
+            return;
+        }
+        try {
+            connection.setAutoCommit(false);
+            try (Statement stmt = connection.createStatement()) {
+                stmt.executeUpdate("DELETE FROM title_exclude_rule");
+            }
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO title_exclude_rule(rule) VALUES(?)")) {
                 for (String rule : newRules) {
                     ps.setString(1, rule);
                     ps.addBatch();
