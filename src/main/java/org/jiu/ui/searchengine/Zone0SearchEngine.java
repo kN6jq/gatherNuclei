@@ -140,6 +140,13 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
         if (field == null || value.isEmpty()) {
             return null;
         }
+        if (field.equals("tags")) {
+            // tags 是多个标签用逗号拼接展示的，查询语法为包含匹配，整串拼进去匹配不到，取第一个标签
+            value = value.split(",")[0].trim();
+            if (value.isEmpty()) {
+                return null;
+            }
+        }
         // ip/port/status_code/type 官方示例用完全相等（=/=!），文本字段用包含（==/==!）
         boolean exactField = field.equals("ip") || field.equals("port")
                 || field.equals("status_code") || field.equals("type");
@@ -343,7 +350,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
         } else {
             historyQuery = String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
         }
-        long historyId = DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, p);
+        long historyId = DatabaseManager.addSearchHistory("zone0", searchData, ExcludeUtils.appendTitleCondition(historyQuery, "zone0"), p);
 
         if (searchType.equals("domain")) {
             JOptionPane.showMessageDialog(null, "暂不支持域名搜索,没有会员");
@@ -405,7 +412,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                 JSONObject responseJson;
                 if (searchType.equals("site")) {
                     // raw 模式下语句已是完整语法，直接使用，不再套模板
-                    String sitedata = raw ? input : String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input);
+                    String sitedata = ExcludeUtils.appendTitleCondition(raw ? input : String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input), "zone0");
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(sitedata, searchType, p, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);
@@ -415,7 +422,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                         DatabaseManager.saveSearchResults(historyId, "zone0", tableModel);
                     });
                 } else { // apk
-                    String apkdata = raw ? input : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
+                    String apkdata = ExcludeUtils.appendTitleCondition(raw ? input : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input), "zone0");
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(apkdata, searchType, p, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);
@@ -506,16 +513,16 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
     private void performPagingSearch(JTable table, String searchData, int page, int totalPages, int[] currentPageRef, int[] totalPagesRef, String searchType, JPanel pagingPanel, PageState pageState) {
         String input = searchData;
         // 记录搜索历史：raw 标签页直接用原语句，否则按搜索类型套用平台模板
-        String historyQuery = pageState.rawQuery[0] ? input
+        String historyQuery = ExcludeUtils.appendTitleCondition(pageState.rawQuery[0] ? input
                 : (searchType.equals("site")
                         ? String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input)
-                        : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input));
+                        : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input)), "zone0");
         long historyId = DatabaseManager.addSearchHistory("zone0", searchData, historyQuery, page);
         new Thread(() -> {
             try {
                 JSONObject responseJson;
                 if (searchType.equals("site")) {
-                    String sitedata = pageState.rawQuery[0] ? input : String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input);
+                    String sitedata = ExcludeUtils.appendTitleCondition(pageState.rawQuery[0] ? input : String.format("(company==%s)||(title==%s)||(banner==%s)||(component==%s)||(ssl_info.detail==%s)", input, input, input, input, input, input), "zone0");
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(sitedata, searchType, page, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);
@@ -528,7 +535,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                         totalPagesRef[0] = totalPage;
                     });
                 } else { // apk
-                    String apkdata = pageState.rawQuery[0] ? input : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input);
+                    String apkdata = ExcludeUtils.appendTitleCondition(pageState.rawQuery[0] ? input : String.format("(group==%s)||(company==%s)||(title==%s)", input, input, input), "zone0");
                     responseJson = JSONUtil.parseObj(ZoneCore.getData(apkdata, searchType, page, 100));
                     int sizePage = Integer.parseInt(responseJson.getStr("total"));
                     int totalPage = (int) Math.ceil((double) sizePage / 100);
@@ -948,6 +955,10 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
             inputField.requestFocusInWindow();
         });
 
+        JMenuItem copyQueryItem = new JMenuItem("复制该语法");
+        copyQueryItem.setToolTipText("复制该标签页的查询语法到剪贴板");
+        copyQueryItem.addActionListener(e -> UIUtils.copyToClipboard(query));
+
         JMenuItem closeCurrentItem = new JMenuItem("关闭当前");
         closeCurrentItem.addActionListener(e -> {
             for (int i = 0; i < resultsTabbedPane.getTabCount(); i++) {
@@ -974,6 +985,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
         });
 
         popupMenu.add(useQueryItem);
+        popupMenu.add(copyQueryItem);
         popupMenu.addSeparator();
         popupMenu.add(closeCurrentItem);
         popupMenu.add(closeOthersItem);

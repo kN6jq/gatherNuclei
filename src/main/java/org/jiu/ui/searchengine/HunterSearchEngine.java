@@ -548,6 +548,8 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                 data = searchData;
             }
         }
+        // Title 排除规则按语法追加到最终查询
+        data = ExcludeUtils.appendTitleCondition(data, "hunter");
         long historyId = DatabaseManager.addSearchHistory("hunter", searchData, data, p);
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码
@@ -667,6 +669,8 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
                 data = "ip=\"" + searchData + "\"";
             }
         }
+        // Title 排除规则按语法追加到最终查询
+        data = ExcludeUtils.appendTitleCondition(data, "hunter");
         long historyId = DatabaseManager.addSearchHistory("hunter", searchData, data, page);
 
         // Hunter 接口要求 search 为 URL 安全 Base64（无填充）编码
@@ -916,6 +920,10 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
             inputField.requestFocusInWindow();
         });
 
+        JMenuItem copyQueryItem = new JMenuItem("复制该语法");
+        copyQueryItem.setToolTipText("复制该标签页的查询语法到剪贴板");
+        copyQueryItem.addActionListener(e -> UIUtils.copyToClipboard(query));
+
         JMenuItem closeCurrentItem = new JMenuItem("关闭当前");
         closeCurrentItem.addActionListener(e -> {
             for (int i = 0; i < resultsTabbedPane.getTabCount(); i++) {
@@ -942,6 +950,7 @@ public class HunterSearchEngine extends JPanel implements SearchEngine {
         });
 
         popupMenu.add(useQueryItem);
+        popupMenu.add(copyQueryItem);
         popupMenu.addSeparator();
         popupMenu.add(closeCurrentItem);
         popupMenu.add(closeOthersItem);

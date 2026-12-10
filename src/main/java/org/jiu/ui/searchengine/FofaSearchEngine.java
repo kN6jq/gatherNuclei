@@ -29,6 +29,7 @@ import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -68,7 +69,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
     private JComboBox<String> timeRangeComboBox;
     private JTabbedPane resultsTabbedPane; 
     private AtomicInteger tabCounter = new AtomicInteger(0); 
-    private String fields = "ip,host,port,title,domain,icp,city,protocol,country_name,server,os";
+    private String fields = "ip,host,port,title,domain,icp,city,protocol,country,country_name,server,os";
 
     public FofaSearchEngine() {
         this.setLayout(new BorderLayout());
@@ -172,7 +173,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
                 // 基础信息
                 "title", "domain", "icp", "city",
                 // 网络信息
-                "protocol", "country_name", "region", "asn", "org",
+                "protocol", "country", "country_name", "region", "asn", "org",
                 // 技术信息
                 "os", "server", "product", "product_category",
                 // 证书信息
@@ -245,6 +246,13 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
     }
 
     /**
+     * 生成最终下发语法：按搜索类型与时间范围包装（raw 模式为完整语法），并追加 Title 排除条件。
+     */
+    private String buildFinalQuery(String searchData, boolean raw) {
+        return ExcludeUtils.appendTitleCondition(raw ? searchData : buildSearchData(searchData), "fofa");
+    }
+
+    /**
      * 发起搜索：新建结果标签页，后台线程拉取数据后回到 EDT 填充表格；无结果或异常时移除空标签页。
      *
      * @param p 页码，从 1 开始
@@ -266,7 +274,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
      */
     private void searchWithQuery(String searchData, int p, boolean raw) {
         // 记录搜索历史：raw 模式语句已是完整语法，否则按搜索类型与时间范围包装
-        long historyId = DatabaseManager.addSearchHistory("fofa", searchData, raw ? searchData : buildSearchData(searchData), p);
+        long historyId = DatabaseManager.addSearchHistory("fofa", searchData, buildFinalQuery(searchData, raw), p);
         JTable newTable = createTable();
         JScrollPane scrollPane = new JScrollPane(newTable);
         scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
@@ -320,7 +328,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         Object[] result = new Object[]{};
         if (selectedValues.length == 0) {
             // 未勾选字段时使用的默认展示列
-            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country_name", "server", "os"};
+            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country", "country_name", "server", "os"};
         } else {
             result = new Object[selectedValues.length + originalArray.length];
             System.arraycopy(originalArray, 0, result, 0, originalArray.length);
@@ -333,7 +341,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         stringBuilder.deleteCharAt(stringBuilder.length() - 1);
         fields = stringBuilder.toString();
         // FOFA 接口要求查询语句以 Base64 编码（qbase64）传入；raw 模式下语句已是完整语法，直接使用
-        String qbase64 = Base64.encode(raw ? searchData : buildSearchData(searchData));
+        String qbase64 = Base64.encode(buildFinalQuery(searchData, raw));
         new Thread(() -> {
             try {
                 JSONObject responseJson = JSONUtil.parseObj(FofaCore.getData(qbase64, fields, p, 100, false));
@@ -440,7 +448,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         Object[] originalArray = new Object[]{"ip", "host", "port"};
         Object[] result = new Object[]{};
         if (selectedValues.length == 0) {
-            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country_name", "server", "os"};
+            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country", "country_name", "server", "os"};
         } else {
             result = new Object[selectedValues.length + originalArray.length];
             System.arraycopy(originalArray, 0, result, 0, originalArray.length);
@@ -454,9 +462,9 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         String fields = stringBuilder.toString();
 
         // FOFA 接口要求查询语句以 Base64 编码（qbase64）传入；单元格「搜索该值」的完整语法翻页时不再包装
-        String qbase64 = Base64.encode(pageState.rawQuery[0] ? searchData : buildSearchData(searchData));
+        String qbase64 = Base64.encode(buildFinalQuery(searchData, pageState.rawQuery[0]));
         long historyId = DatabaseManager.addSearchHistory("fofa", searchData,
-                pageState.rawQuery[0] ? searchData : buildSearchData(searchData), page);
+                buildFinalQuery(searchData, pageState.rawQuery[0]), page);
 
         new Thread(() -> {
             try {
@@ -502,7 +510,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         Object[] originalArray = new Object[]{"ip", "url", "port"};
         Object[] result = new Object[]{};
         if (selectedValues.length == 0) {
-            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country_name", "server", "os"};
+            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country", "country_name", "server", "os"};
         } else {
             result = new Object[selectedValues.length + originalArray.length];
             System.arraycopy(originalArray, 0, result, 0, originalArray.length);
@@ -596,7 +604,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         Object[] originalArray = new Object[]{"ip", "url", "port"};
         Object[] result = new Object[]{};
         if (selectedValues.length == 0) {
-            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country_name", "server", "os"};
+            result = new Object[]{"ip", "host", "port", "title", "domain", "icp", "city", "protocol", "country", "country_name", "server", "os"};
         } else {
             result = new Object[selectedValues.length + originalArray.length];
             System.arraycopy(originalArray, 0, result, 0, originalArray.length);
@@ -695,7 +703,26 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         COLUMN_FIELD_MAP.put("os", "os");
         COLUMN_FIELD_MAP.put("server", "server");
         COLUMN_FIELD_MAP.put("product", "product");
-        COLUMN_FIELD_MAP.put("country_name", "country");
+        COLUMN_FIELD_MAP.put("country", "country");
+    }
+
+    /**
+     * 仅作为返回字段、FOFA 接口不支持作为查询条件的列，右键时不生成取值条件。
+     * cert.not_after、product_category 实测查询返回 [820000] 查询语法错误。
+     */
+    private static final Set<String> NON_QUERYABLE_COLUMNS = new HashSet<>(Arrays.asList(
+            "cert.not_after", "product_category"));
+
+    /**
+     * 港澳台在 FOFA 中属于国家代码 CN 下的特殊 region，国家名与 region 代码的对应关系。
+     * 其余国家/地区直接用 country 代码列的值。
+     */
+    private static final Map<String, String> REGION_COUNTRY_NAMES = new LinkedHashMap<>();
+    static {
+        REGION_COUNTRY_NAMES.put("中国香港特别行政区", "HK");
+        REGION_COUNTRY_NAMES.put("中国澳门特别行政区", "MO");
+        REGION_COUNTRY_NAMES.put("中国台湾省", "TW");
+        REGION_COUNTRY_NAMES.put("中国台湾", "TW");
     }
 
     /**
@@ -709,8 +736,15 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         // cert.subject.cn 等带层级字段的列名即查询字段，直接使用
         String field = columnName.contains(".") ? columnName : COLUMN_FIELD_MAP.get(columnName);
         String value = cellValue.toString().trim().replace("\"", "");
-        if (field == null || value.isEmpty()) {
+        if (field == null || value.isEmpty() || NON_QUERYABLE_COLUMNS.contains(field)) {
             return null;
+        }
+        if (field.equals("product")) {
+            // product 返回逗号分隔的组件列表，整串查询会报 "product xxx不存在"，取第一个组件
+            value = value.split(",")[0].trim();
+            if (value.isEmpty()) {
+                return null;
+            }
         }
         if (field.equals("host")) {
             // URL 列的值带协议前缀，host 语法只取主机部分
@@ -732,6 +766,25 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         if (cellRow >= 0 && cellRow < table.getRowCount() && cellCol >= 0 && cellCol < table.getColumnCount()) {
             String cellColumn = table.getColumnName(cellCol);
             Object cellValue = table.getValueAt(cellRow, cellCol);
+            // country_name 是国家/地区中文名，FOFA 的 country 查询字段只接受国家代码：
+            // 港澳台属于 country=CN 下的 region（HK/MO/TW），用 region 条件；其余国家用同行 country 代码列
+            if ("country_name".equals(cellColumn)) {
+                String countryName = cellValue == null ? "" : cellValue.toString().trim();
+                String regionCode = REGION_COUNTRY_NAMES.get(countryName);
+                if (regionCode != null) {
+                    cellColumn = "region";
+                    cellValue = regionCode;
+                } else {
+                    cellColumn = "country";
+                    cellValue = null;
+                    for (int i = 0; i < table.getColumnCount(); i++) {
+                        if ("country".equals(table.getColumnName(i))) {
+                            cellValue = table.getValueAt(cellRow, i);
+                            break;
+                        }
+                    }
+                }
+            }
             String filterCondition = buildCellCondition(cellColumn, cellValue, false);
             String excludeCondition = buildCellCondition(cellColumn, cellValue, true);
             if (filterCondition != null) {
@@ -913,6 +966,10 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
             inputField.requestFocusInWindow();
         });
 
+        JMenuItem copyQueryItem = new JMenuItem("复制该语法");
+        copyQueryItem.setToolTipText("复制该标签页的查询语法到剪贴板");
+        copyQueryItem.addActionListener(e -> UIUtils.copyToClipboard(query));
+
         JMenuItem closeCurrentItem = new JMenuItem("关闭当前");
         closeCurrentItem.addActionListener(e -> {
             for (int i = 0; i < resultsTabbedPane.getTabCount(); i++) {
@@ -939,6 +996,7 @@ public class FofaSearchEngine extends JPanel implements SearchEngine {
         });
 
         popupMenu.add(useQueryItem);
+        popupMenu.add(copyQueryItem);
         popupMenu.addSeparator();
         popupMenu.add(closeCurrentItem);
         popupMenu.add(closeOthersItem);

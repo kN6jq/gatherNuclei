@@ -483,6 +483,10 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
             inputField.requestFocusInWindow();
         });
 
+        JMenuItem copyQueryItem = new JMenuItem("复制该语法");
+        copyQueryItem.setToolTipText("复制该标签页的查询语法到剪贴板");
+        copyQueryItem.addActionListener(e -> UIUtils.copyToClipboard(query));
+
         JMenuItem closeCurrentItem = new JMenuItem("关闭当前");
         closeCurrentItem.addActionListener(e -> {
             for (int i = 0; i < resultsTabbedPane.getTabCount(); i++) {
@@ -509,6 +513,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
         });
 
         popupMenu.add(useQueryItem);
+        popupMenu.add(copyQueryItem);
         popupMenu.addSeparator();
         popupMenu.add(closeCurrentItem);
         popupMenu.add(closeOthersItem);

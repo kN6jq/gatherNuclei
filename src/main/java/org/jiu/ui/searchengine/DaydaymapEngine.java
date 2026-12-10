@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -161,6 +162,12 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
     }
 
     /**
+     * 仅作为返回字段、DayDayMap 接口不支持搜索的列，右键时不生成取值条件。
+     * tags、asn_org 实测返回 “tags不支持搜索”“asn_org不支持搜索”。
+     */
+    private static final Set<String> NON_QUERYABLE_COLUMNS = new HashSet<>(Arrays.asList("tags", "asn_org"));
+
+    /**
      * 把右键点中的单元格构造成 DayDayMap 条件；无映射列或空值返回 null。
      * 过滤形如 ip="1.2.3.4"，排除形如 ip!="1.2.3.4"。
      */
@@ -170,8 +177,15 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
         }
         String field = COLUMN_FIELD_MAP.get(columnName);
         String value = cellValue.toString().trim().replace("\"", "");
-        if (field == null || value.isEmpty()) {
+        if (field == null || value.isEmpty() || NON_QUERYABLE_COLUMNS.contains(field)) {
             return null;
+        }
+        if (field.equals("product")) {
+            // product 是多组件拼接展示（超过 3 个还会带 ...），整串查询无效，取第一个组件
+            value = value.split(",")[0].trim();
+            if (value.isEmpty()) {
+                return null;
+            }
         }
         return field + (exclude ? "!=" : "=") + "\"" + value + "\"";
     }
@@ -463,6 +477,8 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                 data = searchData;
             }
         }
+        // Title 排除规则按语法追加到最终查询
+        data = ExcludeUtils.appendTitleCondition(data, "daydaymap");
         long historyId = DatabaseManager.addSearchHistory("daydaymap", searchData, data, p);
 
         // DayDayMap 接口要求 keyword 以 Base64 编码传入
@@ -583,6 +599,8 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
                 data = "ip=\"" + searchData + "\"";
             }
         }
+        // Title 排除规则按语法追加到最终查询
+        data = ExcludeUtils.appendTitleCondition(data, "daydaymap");
         long historyId = DatabaseManager.addSearchHistory("daydaymap", searchData, data, page);
 
         // DayDayMap 接口要求 keyword 以 Base64 编码传入
@@ -881,6 +899,10 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             inputField.requestFocusInWindow();
         });
 
+        JMenuItem copyQueryItem = new JMenuItem("复制该语法");
+        copyQueryItem.setToolTipText("复制该标签页的查询语法到剪贴板");
+        copyQueryItem.addActionListener(e -> UIUtils.copyToClipboard(query));
+
         JMenuItem closeCurrentItem = new JMenuItem("关闭当前");
         closeCurrentItem.addActionListener(e -> {
             for (int i = 0; i < resultsTabbedPane.getTabCount(); i++) {
@@ -907,6 +929,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
         });
 
         popupMenu.add(useQueryItem);
+        popupMenu.add(copyQueryItem);
         popupMenu.addSeparator();
         popupMenu.add(closeCurrentItem);
         popupMenu.add(closeOthersItem);
