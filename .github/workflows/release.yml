@@ -1,0 +1,116 @@
+# 自动发版工作流
+# 触发方式：
+#   1) 推送 v 开头的 tag（如 v1.0.3）自动发版
+#   2) GitHub 页面手动触发（Actions -> Release -> Run workflow，需填写 tag）
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'          # 只匹配 v 开头的 tag，普通分支推送不会触发
+  workflow_dispatch:  # 手动触发入口
+    inputs:
+      tag:
+        description: '要发布的 tag（如 v1.0.3），必须已存在或可创建'
+        required: false
+        default: ''
+
+# 发版需要创建 Release 并上传附件，必须给写权限
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. 拉完整历史：generate_release_notes 生成变更日志时需要对比上一个 tag，
+      #    浅克隆（fetch-depth: 1）会导致 release notes 缺失或错乱
+      - name: 检出完整代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 2. JDK：项目 pom 固定 source/target 1.8，JDK 17 可正常编译出 Java 8 字节码。
+      #    如需严格 Java 8 工具链，把 java-version 改成 '8' 即可。
+      #    cache: maven 按 pom.xml 缓存 ~/.m2 依赖，加速后续构建
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 3. 手动触发时必须显式指定 tag，避免误把分支名当 tag 建出奇怪版本
+      - name: 校验手动触发的 tag 输入
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          if [ -z "${{ inputs.tag }}" ]; then
+            echo "::error::手动触发时请在 tag 输入框填写要发布的 tag，例如 v1.0.3"
+            exit 1
+          fi
+
+      # 4. 自动识别构建工具并打包：
+      #    - 有 pom.xml   -> Maven（本项目走这里，assembly 插件产出 fat jar）
+      #    - 有 build.gradle(.kts) -> Gradle（优先用 gradlew 包装器）
+      #    -DskipTests 与本地打包方式保持一致；需要跑测试时删掉该参数
+      - name: 自动识别构建工具并打包
+        run: |
+          if [ -f pom.xml ]; then
+            echo "构建工具: Maven"
+            echo "BUILD_TOOL=maven" >> "$GITHUB_ENV"
+            mvn -B -ntp clean package -DskipTests
+          elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
+            echo "构建工具: Gradle"
+            echo "BUILD_TOOL=gradle" >> "$GITHUB_ENV"
+            if [ -f gradlew ]; then
+              chmod +x gradlew
+              ./gradlew clean build -x test
+            else
+              gradle clean build -x test
+            fi
+          else
+            echo "::error::未找到 pom.xml 或 build.gradle，无法识别构建工具"
+            exit 1
+          fi
+
+      # 5. 收集制品到 dist/，优先 fat jar：
+      #    Maven  -> target/*-jar-with-dependencies.jar（assembly 产物）
+      #    Gradle -> build/libs/*-all.jar（shadow 产物）
+      #    找不到 fat jar 时退回普通 jar；一个 jar 都没有则直接失败
+      - name: 收集 jar 制品（优先 fat jar）
+        run: |
+          mkdir -p dist
+          fat_jar=$(ls target/*-jar-with-dependencies.jar build/libs/*-all.jar 2>/dev/null | head -n 1 || true)
+          if [ -n "$fat_jar" ]; then
+            echo "使用 fat jar: $fat_jar"
+            cp "$fat_jar" dist/
+          else
+            echo "未找到 fat jar，回退为普通 jar"
+            cp target/*.jar dist/ 2>/dev/null || true
+            cp build/libs/*.jar dist/ 2>/dev/null || true
+          fi
+          if ! ls dist/*.jar >/dev/null 2>&1; then
+            echo "::error::打包成功但未找到任何 jar 制品，请检查构建产物路径"
+            exit 1
+          fi
+          ls -l dist/
+
+      # 6. 把制品作为 workflow artifact 存一份：Release 创建失败时可以在这里把包下载回来应急
+      - name: 上传 workflow 制品（备查）
+        uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: dist/*.jar
+          retention-days: 7
+
+      # 7. 创建 Release 并上传附件：
+      #    - tag 推送触发时，github.ref_name 就是 tag 名；手动触发用输入的 tag
+      #    - generate_release_notes 自动按两次 tag 之间的 commit/PR 生成变更日志
+      #    - fail_on_unmatched_files: files 通配不到时让整个 job 失败，而不是悄悄发个空 Release
+      - name: 创建 Release 并上传 jar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: dist/*.jar
+          fail_on_unmatched_files: true
