@@ -186,7 +186,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
             }
         }
 
-        JMenuItem copyRowItem = new JMenuItem("复制当前选中行数据");
+        JMenuItem copyRowItem = new JMenuItem("复制该行数据");
         copyRowItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -213,7 +213,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(stringSelection, null);
             }
         });
-        JMenuItem copyRowIpItem = new JMenuItem("复制当前选中行IP");
+        JMenuItem copyRowIpItem = new JMenuItem("复制该行 IP");
         copyRowIpItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -235,7 +235,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(stringSelection, null);
             }
         });
-        JMenuItem copyRowUrlItem = new JMenuItem("复制当前选中行URL");
+        JMenuItem copyRowUrlItem = new JMenuItem("复制该行 URL");
         copyRowUrlItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -257,7 +257,7 @@ public class Zone0SearchEngine extends JPanel implements SearchEngine {
                 Toolkit.getDefaultToolkit().getSystemClipboard().setContents(stringSelection, null);
             }
         });
-        JMenuItem sendToShodanItem = new JMenuItem("使用shodan扫描选中的ip");
+        JMenuItem sendToShodanItem = new JMenuItem("使用 Shodan 扫描该 IP");
         sendToShodanItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {

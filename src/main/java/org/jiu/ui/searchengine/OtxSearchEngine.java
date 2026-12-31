@@ -122,7 +122,7 @@ public class OtxSearchEngine extends JPanel implements SearchEngine {
         JPopupMenu popupMenu = new JPopupMenu();
 
 
-        JMenuItem copyRowItem = new JMenuItem("复制当前选中行数据");
+        JMenuItem copyRowItem = new JMenuItem("复制该行数据");
         copyRowItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {

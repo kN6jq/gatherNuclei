@@ -277,7 +277,7 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
     private JPopupMenu createPopupMenu(JTable table) {
         JPopupMenu popupMenu = new JPopupMenu();
 
-        JMenuItem copyRowItem = new JMenuItem("复制当前选中行数据");
+        JMenuItem copyRowItem = new JMenuItem("复制该行数据");
         copyRowItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -306,7 +306,7 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
             }
         });
 
-        JMenuItem copyDomainItem = new JMenuItem("复制选中行域名");
+        JMenuItem copyDomainItem = new JMenuItem("复制该行域名");
         copyDomainItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -325,7 +325,7 @@ public class RapidDnsSearchEngine extends JPanel implements SearchEngine {
             }
         });
 
-        JMenuItem copyIpItem = new JMenuItem("复制选中行IP");
+        JMenuItem copyIpItem = new JMenuItem("复制该行 IP");
         copyIpItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {

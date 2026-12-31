@@ -221,7 +221,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             }
         }
 
-        JMenuItem copyRowItem = new JMenuItem("复制当前选中行数据");
+        JMenuItem copyRowItem = new JMenuItem("复制该行数据");
         copyRowItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -249,7 +249,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             }
         });
 
-        JMenuItem copyIpItem = new JMenuItem("复制选中行ip");
+        JMenuItem copyIpItem = new JMenuItem("复制该行 IP");
         copyIpItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -272,7 +272,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             }
         });
 
-        JMenuItem copyUrlItem = new JMenuItem("复制选中行url");
+        JMenuItem copyUrlItem = new JMenuItem("复制该行 URL");
         copyUrlItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -295,7 +295,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             }
         });
 
-        JMenuItem openUrlItem = new JMenuItem("打开当前行url");
+        JMenuItem openUrlItem = new JMenuItem("打开该行 URL");
         openUrlItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -312,7 +312,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             }
         });
 
-        JMenuItem telnetItem = new JMenuItem("telnet端口测试");
+        JMenuItem telnetItem = new JMenuItem("Telnet 端口测试");
         telnetItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {
@@ -330,7 +330,7 @@ public class DaydaymapEngine extends JPanel implements SearchEngine {
             }
         });
 
-        JMenuItem sendToShodanItem = new JMenuItem("使用shodan扫描选中的ip");
+        JMenuItem sendToShodanItem = new JMenuItem("使用 Shodan 扫描该 IP");
         sendToShodanItem.addActionListener(e -> {
             int[] selectedRows = table.getSelectedRows();
             if (selectedRows.length == 0) {

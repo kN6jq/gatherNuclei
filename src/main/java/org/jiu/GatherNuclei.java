@@ -82,7 +82,7 @@ public class GatherNuclei extends JFrame {
         leftLabel.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 5));
         leftLabel.setFont(UIUtils.LABEL_FONT);
 
-        JLabel rightLabel = new JLabel("gatherNuclei v1.0.1");
+        JLabel rightLabel = new JLabel("gatherNuclei v1.0.3");
         rightLabel.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 5));
         rightLabel.setFont(UIUtils.LABEL_FONT);
 
